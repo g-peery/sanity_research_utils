@@ -127,19 +127,27 @@ def create_experiment_logger(
     logger = logging.getLogger("util.experiment")
     logger.setLevel(level)
 
-    # Create handler
+    # Create file handler
     handler = logging.FileHandler(os.path.join(output_dir, f"output{_rank}.txt"))
     handler.setLevel(level)
-
-    # Prepare formatting (no need to indicate rank)
     handler.setFormatter(logging.Formatter(FORMAT))
-
-    # Register
     logger.addHandler(handler)
+
+    # Mirror rank-0 output to stdout so progress is visible in the terminal
+    stdout_handler = None
+    if _rank == 0:
+        import sys
+        stdout_handler = logging.StreamHandler(sys.stderr)
+        stdout_handler.setLevel(level)
+        stdout_handler.setFormatter(logging.Formatter(FORMAT))
+        logger.addHandler(stdout_handler)
 
     # Prepare destructor - necessary for changing
     # which experiment this logger will refer to
-    destructor = lambda : logger.removeHandler(handler)
+    def destructor():
+        logger.removeHandler(handler)
+        if stdout_handler is not None:
+            logger.removeHandler(stdout_handler)
 
     return logger, destructor
 
